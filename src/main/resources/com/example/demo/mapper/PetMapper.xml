@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo.mapper.PetMapper">
+    <select id="findAll" resultType="com.example.demo.model.Pet">
+        SELECT id, name, breed, type, followers, description, avatar, platform FROM pet ORDER BY type, id
+    </select>
+
+    <select id="findById" resultType="com.example.demo.model.Pet">
+        SELECT id, name, breed, type, followers, description, avatar, platform FROM pet WHERE id = #{id}
+    </select>
+
+    <select id="findByPage" resultType="com.example.demo.model.Pet">
+        SELECT id, name, breed, type, followers, description, avatar, platform
+        FROM pet
+        ORDER BY
+            <choose>
+                <when test="orderBy == 'followers'">CAST(REPLACE(REPLACE(followers, '万', '') , '亿', '0') AS UNSIGNED) ${orderDir}</when>
+                <otherwise>${orderBy} ${orderDir}</otherwise>
+            </choose>, id
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*) FROM pet
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pet (name, breed, type, followers, description, avatar, platform)
+        VALUES (#{name}, #{breed}, #{type}, #{followers}, #{description}, #{avatar}, #{platform})
+    </insert>
+
+    <update id="update">
+        UPDATE pet
+        <set>
+            <if test="name != null">name=#{name},</if>
+            <if test="breed != null">breed=#{breed},</if>
+            <if test="type != null">type=#{type},</if>
+            <if test="followers != null">followers=#{followers},</if>
+            <if test="description != null">description=#{description},</if>
+            <if test="avatar != null">avatar=#{avatar},</if>
+            <if test="platform != null">platform=#{platform},</if>
+        </set>
+        WHERE id=#{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM pet WHERE id=#{id}
+    </delete>
+</mapper>

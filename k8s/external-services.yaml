@@ -1,0 +1,73 @@
+# Service + Endpoints：把 K8s 外部 Docker 容器暴露为集群内 Service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  ports:
+    - port: 3306
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: mysql
+subsets:
+  - addresses:
+      - ip: 172.20.0.5
+    ports:
+      - port: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  ports:
+    - port: 6379
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: redis
+subsets:
+  - addresses:
+      - ip: 172.20.0.6
+    ports:
+      - port: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nacos
+spec:
+  ports:
+    - port: 8848
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: nacos
+subsets:
+  - addresses:
+      - ip: 172.20.0.7
+    ports:
+      - port: 8848
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  ports:
+    - port: 9000
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: minio
+subsets:
+  - addresses:
+      - ip: 172.20.0.8
+    ports:
+      - port: 9000

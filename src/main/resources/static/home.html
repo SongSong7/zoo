@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 40px 20px;
+        }
+        .header {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 900px;
+            margin: 0 auto 30px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        .header .dog { font-size: 48px; }
+        .header h2 { color: #333; margin: 8px 0; }
+        .header .nickname { color: #667eea; font-size: 16px; margin-bottom: 16px; }
+        .logout-btn {
+            padding: 8px 28px;
+            background: #e74c3c;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .logout-btn:hover { opacity: 0.9; }
+
+        .container { max-width: 900px; margin: 0 auto; }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #eee; }
+        .card-header h3 { font-size: 20px; color: #333; }
+        .card-header.dog { border-bottom-color: #f39c12; }
+        .card-header.cat { border-bottom-color: #9b59b6; }
+
+        .add-btn {
+            padding: 6px 16px;
+            background: #667eea;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .add-btn:hover { opacity: 0.9; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #f8f9fa;
+            color: #555;
+            padding: 12px 10px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+            color: #444;
+        }
+        tr:hover td { background: #fafbff; }
+        .name-col { font-weight: 600; color: #333; }
+        .followers-col { font-weight: 600; color: #e74c3c; }
+        .action-col { white-space: nowrap; }
+
+        .edit-btn, .del-btn, .detail-btn {
+            padding: 3px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-right: 4px;
+        }
+        .detail-btn { color: #27ae60; border-color: #27ae60; background: #fff; }
+        .detail-btn:hover { background: #27ae60; color: #fff; }
+        .edit-btn { color: #667eea; border-color: #667eea; background: #fff; }
+        .edit-btn:hover { background: #667eea; color: #fff; }
+        .del-btn { color: #e74c3c; border-color: #e74c3c; background: #fff; }
+        .del-btn:hover { background: #e74c3c; color: #fff; }
+
+        /* 详情弹窗 */
+        .detail-body { text-align: center; }
+        .detail-body .avatar-lg {
+            width: 160px; height: 160px; border-radius: 50%; object-fit: cover;
+            border: 4px solid #667eea; margin-bottom: 20px;
+        }
+        .detail-body .avatar-placeholder {
+            width: 160px; height: 160px; border-radius: 50%;
+            background: #f0f0f0; display: inline-flex; align-items: center;
+            justify-content: center; font-size: 64px; margin-bottom: 20px;
+        }
+        .detail-body .info-row {
+            display: flex; justify-content: center; gap: 30px;
+            margin-bottom: 10px; font-size: 15px;
+        }
+        .detail-body .info-row span { color: #999; }
+        .detail-body .info-row strong { color: #333; }
+        .detail-body .desc { margin-top: 16px; color: #666; font-size: 14px; line-height: 1.6; }
+
+        .photos-section { margin-top: 20px; text-align: left; }
+        .photos-section h4 { font-size: 15px; color: #333; margin-bottom: 12px; }
+        .photos-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .photos-grid .photo-item {
+            width: 100px; height: 100px; border-radius: 8px; overflow: hidden;
+            position: relative; border: 1px solid #eee;
+        }
+        .photos-grid .photo-item img {
+            width: 100%; height: 100%; object-fit: cover;
+        }
+        .photos-grid .photo-item .del-photo {
+            position: absolute; top: 2px; right: 2px;
+            width: 20px; height: 20px; background: rgba(0,0,0,0.6);
+            color: #fff; border: none; border-radius: 50%;
+            font-size: 12px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+        }
+        .photo-upload-row { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+        .photo-upload-row input[type=file] { font-size: 12px; }
+
+        .platform-badge {
+            display: inline-block; padding: 2px 10px; border-radius: 12px;
+            font-size: 12px; font-weight: 600;
+        }
+        .platform-badge.dy { background: #1a1a2e; color: #ff2d55; }
+        .platform-badge.xhs { background: #fff0f3; color: #e74c3c; }
+
+        th.sortable { cursor: pointer; user-select: none; }
+        th.sortable:hover { opacity: 0.7; }
+
+        /* Modal */
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
+        .overlay.active { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            width: 420px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .modal h3 { margin-bottom: 20px; color: #333; }
+        .field { margin-bottom: 14px; }
+        .field label { display: block; margin-bottom: 4px; color: #666; font-size: 13px; }
+        .field input, .field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .field input:focus, .field select:focus { outline: none; border-color: #667eea; }
+        .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .save-btn { background: #667eea; color: #fff; }
+        .cancel-btn { background: #eee; color: #555; }
+
+        .pager {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #fff; border-radius: 12px; padding: 16px 24px;
+            margin-bottom: 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            font-size: 14px; color: #666;
+        }
+        .pager button {
+            padding: 6px 12px; margin: 0 2px; border: 1px solid #ddd;
+            border-radius: 4px; background: #fff; cursor: pointer;
+            font-size: 13px; color: #555;
+        }
+        .pager button:hover:not(:disabled) { background: #667eea; color: #fff; border-color: #667eea; }
+        .pager button.active { background: #667eea; color: #fff; border-color: #667eea; font-weight: 600; }
+        .pager button:disabled { opacity: 0.4; cursor: default; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="dog">&#x1F436;</div>
+        <h2>欢迎回来</h2>
+        <p class="nickname" id="nickname">...</p>
+        <button class="logout-btn" onclick="logout()">退出登录</button>
+    </div>
+
+    <div class="container">
+        <div id="pets-container">
+            <p style="text-align:center;color:#fff;">加载中...</p>
+        </div>
+        <div id="pager"></div>
+    </div>
+
+    <!-- 新增/编辑弹窗 -->
+    <div class="overlay" id="overlay">
+        <div class="modal">
+            <h3 id="modal-title">新增网红</h3>
+            <input type="hidden" id="edit-id">
+            <div class="field">
+                <label>名字</label>
+                <input type="text" id="edit-name" placeholder="如：王可可">
+            </div>
+            <div class="field">
+                <label>品种</label>
+                <input type="text" id="edit-breed" placeholder="如：金毛">
+            </div>
+            <div class="field">
+                <label>类型</label>
+                <select id="edit-type">
+                    <option value="dog">&#x1F436; 狗</option>
+                    <option value="cat">&#x1F431; 猫</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>粉丝数</label>
+                <input type="text" id="edit-followers" placeholder="如：500万">
+            </div>
+            <div class="field">
+                <label>简介</label>
+                <input type="text" id="edit-desc" placeholder="一句话介绍">
+            </div>
+            <div class="field">
+                <label>平台</label>
+                <select id="edit-platform">
+                    <option value="抖音">抖音</option>
+                    <option value="小红书">小红书</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>头像</label>
+                <input type="file" id="edit-avatar" accept="image/*">
+            </div>
+            <div class="photos-section">
+                <h4>生活照</h4>
+                <div class="photos-grid" id="edit-photos-grid"></div>
+                <div class="photo-upload-row">
+                    <input type="file" id="edit-photo-file" accept="image/*">
+                    <button class="add-btn" onclick="uploadEditPhotoFromForm()">上传</button>
+                </div>
+            </div>
+            <div class="modal-btns">
+                <button class="cancel-btn" onclick="closeModal()">取消</button>
+                <button class="save-btn" onclick="savePet()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <div class="overlay" id="detail-overlay">
+        <div class="modal">
+            <h3 id="detail-title"></h3>
+            <div class="detail-body" id="detail-body"></div>
+            <div class="modal-btns">
+                <button class="cancel-btn" onclick="closeDetail()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1, totalPages = 1, orderBy = 'type', orderDir = 'ASC';
+        const pageSize = 5;
+
+        async function checkLogin() {
+            const res = await fetch('/api/user');
+            const data = await res.json();
+            if (data.loggedIn) {
+                document.getElementById('nickname').textContent = '你好，' + data.nickname;
+            } else {
+                window.location.href = '/login.html';
+            }
+        }
+
+        async function loadPets(page) {
+            page = page || currentPage;
+            const res = await fetch('/api/pets?page=' + page + '&size=' + pageSize + '&orderBy=' + orderBy + '&orderDir=' + orderDir);
+            const data = await res.json();
+            currentPage = data.page;
+            totalPages = data.totalPages;
+            render(data.list);
+            renderPager(data);
+        }
+
+        function sort(column) {
+            if (orderBy === column) {
+                orderDir = orderDir === 'ASC' ? 'DESC' : 'ASC';
+            } else {
+                orderBy = column;
+                orderDir = 'DESC'; // 默认降序
+            }
+            loadPets(1);
+        }
+
+        function sortIcon(column) {
+            if (orderBy !== column) return '&#x2195;';
+            return orderDir === 'ASC' ? '&#x2191;' : '&#x2193;';
+        }
+
+        function render(pets) {
+            const dogs = pets.filter(p => p.type === 'dog');
+            const cats = pets.filter(p => p.type === 'cat');
+            let html = '';
+            if (dogs.length) html += cardHtml('dog', '&#x1F436; 抖音网红狗', dogs);
+            if (cats.length) html += cardHtml('cat', '&#x1F431; 抖音网红猫', cats);
+            document.getElementById('pets-container').innerHTML = html;
+        }
+
+        function renderPager(data) {
+            let html = '<div class="pager">';
+            html += '<span>共 ' + data.total + ' 条，第 ' + data.page + '/' + data.totalPages + ' 页</span>';
+            html += '<div>';
+            html += '<button ' + (data.page <= 1 ? 'disabled' : '') + ' onclick="loadPets(1)">首页</button>';
+            html += '<button ' + (data.page <= 1 ? 'disabled' : '') + ' onclick="loadPets(' + (data.page - 1) + ')">上一页</button>';
+            for (let i = 1; i <= data.totalPages; i++) {
+                html += '<button class="' + (i === data.page ? 'active' : '') + '" onclick="loadPets(' + i + ')">' + i + '</button>';
+            }
+            html += '<button ' + (data.page >= data.totalPages ? 'disabled' : '') + ' onclick="loadPets(' + (data.page + 1) + ')">下一页</button>';
+            html += '<button ' + (data.page >= data.totalPages ? 'disabled' : '') + ' onclick="loadPets(' + data.totalPages + ')">末页</button>';
+            html += '</div></div>';
+            document.getElementById('pager').innerHTML = html;
+        }
+
+        function cardHtml(type, title, pets) {
+            return '<div class="card">' +
+                '<div class="card-header ' + type + '">' +
+                '<h3>' + title + '</h3>' +
+                '<button class="add-btn" onclick="openAdd(\'' + type + '\')">&#x2795; 新增</button>' +
+                '</div>' +
+                '<table><thead><tr>' +
+                '<th>头像</th>' +
+                '<th class="sortable" onclick="sort(\'name\')">名字 ' + sortIcon('name') + '</th>' +
+                '<th>品种</th>' +
+                '<th class="sortable" onclick="sort(\'platform\')">平台 ' + sortIcon('platform') + '</th>' +
+                '<th class="sortable" onclick="sort(\'followers\')">粉丝数 ' + sortIcon('followers') + '</th>' +
+                '<th>简介</th><th>操作</th>' +
+                '</tr></thead><tbody>' +
+                pets.map(p => '<tr>' +
+                    '<td><img src="' + (p.avatar || '') + '" class="avatar-img" onerror="this.style.display=\'none\'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;"></td>' +
+                    '<td class="name-col">' + p.name + '</td>' +
+                    '<td>' + p.breed + '</td>' +
+                    '<td><span class="platform-badge ' + (p.platform === '小红书' ? 'xhs' : 'dy') + '">' + (p.platform || '抖音') + '</span></td>' +
+                    '<td class="followers-col">' + p.followers + '</td>' +
+                    '<td>' + p.description + '</td>' +
+                    '<td class="action-col">' +
+                    '<button class="detail-btn" onclick="openDetail(' + p.id + ')">详情</button>' +
+                    '<button class="edit-btn" onclick="openEdit(' + p.id + ')">编辑</button>' +
+                    '<button class="del-btn" onclick="deletePet(' + p.id + ')">删除</button>' +
+                    '</td></tr>').join('') +
+                '</tbody></table></div>';
+        }
+
+        function openAdd(type) {
+            document.getElementById('modal-title').textContent = '新增网红' + (type === 'dog' ? '狗' : '猫');
+            document.getElementById('edit-id').value = '';
+            document.getElementById('edit-name').value = '';
+            document.getElementById('edit-breed').value = '';
+            document.getElementById('edit-type').value = type;
+            document.getElementById('edit-followers').value = '';
+            document.getElementById('edit-desc').value = '';
+            document.getElementById('edit-platform').value = '抖音';
+            document.getElementById('edit-avatar').value = '';
+            document.getElementById('overlay').classList.add('active');
+        }
+
+        async function openEdit(id) {
+            const res = await fetch('/api/pets?page=1&size=100');
+            const data = await res.json();
+            const pet = data.list.find(p => p.id === id);
+            if (!pet) return;
+            document.getElementById('modal-title').textContent = '编辑网红信息';
+            document.getElementById('edit-id').value = pet.id;
+            document.getElementById('edit-name').value = pet.name;
+            document.getElementById('edit-breed').value = pet.breed;
+            document.getElementById('edit-type').value = pet.type;
+            document.getElementById('edit-followers').value = pet.followers;
+            document.getElementById('edit-desc').value = pet.description;
+            document.getElementById('edit-platform').value = pet.platform || '抖音';
+            document.getElementById('edit-avatar').value = '';
+            document.getElementById('overlay').classList.add('active');
+            loadEditPhotos(id);
+        }
+
+        function closeModal() {
+            document.getElementById('overlay').classList.remove('active');
+        }
+
+        async function savePet() {
+            const id = document.getElementById('edit-id').value;
+            const data = {
+                name: document.getElementById('edit-name').value.trim(),
+                breed: document.getElementById('edit-breed').value.trim(),
+                type: document.getElementById('edit-type').value,
+                followers: document.getElementById('edit-followers').value.trim(),
+                description: document.getElementById('edit-desc').value.trim(),
+                platform: document.getElementById('edit-platform').value
+            };
+            if (!data.name) { alert('请输入名字'); return; }
+
+            const url = id ? '/api/pets/' + id : '/api/pets';
+            const method = id ? 'PUT' : 'POST';
+            const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const result = await res.json();
+
+            // 保存成功后如果有头像，上传头像
+            const avatarFile = document.getElementById('edit-avatar').files[0];
+            const petId = id || result.id;
+            if (avatarFile && petId) {
+                const formData = new FormData();
+                formData.append('file', avatarFile);
+                const uploadRes = await fetch('/api/pets/' + petId + '/avatar', { method: 'POST', body: formData });
+                const uploadResult = await uploadRes.json();
+                if (!uploadResult.success) {
+                    alert('头像上传失败，请重试');
+                }
+            }
+
+            closeModal();
+            loadPets();
+        }
+
+        async function openDetail(id) {
+            const res = await fetch('/api/pets?page=1&size=100');
+            const data = await res.json();
+            const pet = data.list.find(p => p.id === id);
+            if (!pet) return;
+            document.getElementById('detail-title').textContent = (pet.type === 'dog' ? '狗' : '猫') + ' - ' + pet.name;
+            const avatarHtml = pet.avatar
+                ? '<img src="' + pet.avatar + '" class="avatar-lg">'
+                : '<div class="avatar-placeholder">' + (pet.type === 'dog' ? '🐶' : '🐱') + '</div>';
+            document.getElementById('detail-body').innerHTML =
+                avatarHtml +
+                '<div class="info-row"><span>品种：</span><strong>' + pet.breed + '</strong></div>' +
+                '<div class="info-row"><span>平台：</span><strong>' + (pet.platform || '抖音') + '</strong></div>' +
+                '<div class="info-row"><span>粉丝数：</span><strong>' + pet.followers + '</strong></div>' +
+                '<div class="desc">' + pet.description + '</div>' +
+                '<div class="photos-section"><h4>生活照</h4>' +
+                '<div class="photos-grid" id="detail-photos-grid">加载中...</div></div>';
+            document.getElementById('detail-overlay').classList.add('active');
+            loadPhotos(id);
+        }
+
+        async function loadPhotos(petId) {
+            const res = await fetch('/api/pets/' + petId + '/photos');
+            const photos = await res.json();
+            let html = '';
+            if (photos.length === 0) html = '<span style="color:#999;font-size:13px;">暂无生活照</span>';
+            else {
+                photos.forEach(p => {
+                    html += '<div class="photo-item"><img src="' + p.url + '" onerror="this.parentElement.style.display=\'none\'"></div>';
+                });
+            }
+            document.getElementById('detail-photos-grid').innerHTML = html;
+        }
+
+        async function loadEditPhotos(petId) {
+            const res = await fetch('/api/pets/' + petId + '/photos');
+            const photos = await res.json();
+            let html = '';
+            if (photos.length === 0) html = '<span style="color:#999;font-size:13px;">暂无生活照</span>';
+            else {
+                photos.forEach(p => {
+                    html += '<div class="photo-item"><img src="' + p.url + '" onerror="this.parentElement.style.display=\'none\'"><button class="del-photo" onclick="event.stopPropagation();deleteEditPhoto(' + p.id + ',' + petId + ')">x</button></div>';
+                });
+            }
+            document.getElementById('edit-photos-grid').innerHTML = html;
+        }
+
+        async function uploadEditPhotoFromForm() {
+            const petId = document.getElementById('edit-id').value;
+            if (!petId) { alert('请先保存再上传生活照'); return; }
+            await uploadEditPhoto(Number(petId));
+        }
+
+        async function uploadEditPhoto(petId) {
+            const file = document.getElementById('edit-photo-file').files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            await fetch('/api/pets/' + petId + '/photos', { method: 'POST', body: formData });
+            loadEditPhotos(petId);
+        }
+
+        async function deleteEditPhoto(photoId, petId) {
+            if (!confirm('删除这张照片？')) return;
+            await fetch('/api/photos/' + photoId, { method: 'DELETE' });
+            loadEditPhotos(petId);
+        }
+
+        async function uploadPhoto(petId) {
+            const file = document.getElementById('photo-file').files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            await fetch('/api/pets/' + petId + '/photos', { method: 'POST', body: formData });
+            loadPhotos(petId);
+        }
+
+        async function deletePhoto(photoId, petId) {
+            if (!confirm('删除这张照片？')) return;
+            await fetch('/api/photos/' + photoId, { method: 'DELETE' });
+            loadPhotos(petId);
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-overlay').classList.remove('active');
+        }
+
+        async function deletePet(id) {
+            if (!confirm('确定删除吗？')) return;
+            await fetch('/api/pets/' + id, { method: 'DELETE' });
+            loadPets();
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login.html';
+        }
+
+        checkLogin();
+        loadPets();
+
+        document.getElementById('overlay').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+        document.getElementById('detail-overlay').addEventListener('click', function(e) {
+            if (e.target === this) closeDetail();
+        });
+    </script>
+</body>
+</html>

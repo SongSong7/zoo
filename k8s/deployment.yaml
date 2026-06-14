@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zoo
+  labels:
+    app: zoo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zoo
+  template:
+    metadata:
+      labels:
+        app: zoo
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: zoo
+          image: zoo:0.0.1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+          livenessProbe:
+            httpGet:
+              path: /hello
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /hello
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5

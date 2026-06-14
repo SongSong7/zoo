@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo.mapper.PetPhotoMapper">
+    <select id="findByPetId" resultType="com.example.demo.model.PetPhoto">
+        SELECT id, pet_id AS petId, object_name AS objectName FROM pet_photo WHERE pet_id = #{petId} ORDER BY id
+    </select>
+
+    <select id="findById" resultType="com.example.demo.model.PetPhoto">
+        SELECT id, pet_id AS petId, object_name AS objectName FROM pet_photo WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pet_photo (pet_id, object_name) VALUES (#{petId}, #{objectName})
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM pet_photo WHERE id = #{id}
+    </delete>
+</mapper>

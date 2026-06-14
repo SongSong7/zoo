@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(kind load *)",
+      "Bash(kubectl apply *)",
+      "Bash(kubectl get pods *)",
+      "Bash(kubectl logs zoo-855b86454d-whx88 *)",
+      "Bash(docker inspect *)",
+      "Bash(kubectl delete *)",
+      "Bash(kubectl logs *)",
+      "Bash(grep -v \"^$\")"
+    ]
+  }
+}
