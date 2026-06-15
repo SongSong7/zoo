@@ -3,16 +3,17 @@
 ## 整体架构
 
 ```
-Mac 宿主机（12GB 内存）
+Mac 宿主机
 │
-├── Docker Desktop（~3.6GB 内存）
-│   ├── mysql8:3306        ← 模拟阿里云 RDS
-│   ├── redis:6379         ← 模拟阿里云 Redis 实例
+├── Docker Desktop
+│   ├── mysql8:3306        ← 模拟生产 MySQL
+│   ├── redis:6379         ← 模拟生产 Redis
 │   ├── nacos:8848         ← 模拟生产 Nacos 配置中心
+│   ├── minio:9000         ← 模拟生产 OSS（对象存储）
 │   │
 │   └── kind 集群（K8s）
-│       ├── control-plane   ← master 节点（Scheduler/etcd/API Server）
-│       ├── worker          ← 跑 demo1 Pod
+│       ├── control-plane   ← master 节点
+│       ├── worker          ← 跑 zoo Pod
 │       └── worker2         ← 空载
 │
 └── IntelliJ IDEA + kubectl ← 开发 & 操作
@@ -20,28 +21,31 @@ Mac 宿主机（12GB 内存）
 
 ## 生产 vs 本地对照
 
-| 组件 | 生产（阿里云） | 本地模拟 |
-|------|---------------|---------|
-| 应用运行 | ACK Pod | kind Pod（hostNetwork） |
-| 数据库 | 阿里云 RDS（VPC IP） | Docker mysql8 容器 |
-| 缓存 | 阿里云 Redis 实例 | Docker redis 容器 |
+| 组件 | 生产 | 本地模拟 |
+|------|------|---------|
+| 应用运行 | K8s Pod | kind Pod（hostNetwork） |
+| 数据库 | RDS | Docker mysql8 容器 |
+| 缓存 | Redis 实例 | Docker redis 容器 |
 | 配置中心 | Nacos 集群 | Docker nacos 容器（standalone） |
-| 配置来源 | Nacos | Nacos（demo1.properties） |
+| 对象存储 | 阿里云 OSS | Docker minio 容器 |
+| 应用配置 | Nacos（zoo.properties） | application-k8s.properties |
 
-应用代码里始终使用 K8s Service 名（`mysql`、`redis`、`nacos`），通过 Endpoints 指向实际 IP，本地和生产切换只需改 Endpoints 目标地址：
+应用代码里始终使用 K8s Service 名（`mysql`、`redis`、`nacos`、`minio`），通过 Endpoints 指向实际容器 IP：
 
 ```yaml
-# 本地
+# 本地（容器在 kind 网络内的 IP）
 Endpoints:
   mysql  → 172.20.0.5
   redis  → 172.20.0.6
   nacos  → 172.20.0.7
+  minio  → 172.20.0.8
 
 # 生产
 Endpoints:
-  mysql  → 10.x.x.x（RDS VPC IP）
-  redis  → 10.x.x.y（Redis VPC IP）
+  mysql  → RDS VPC IP
+  redis  → Redis VPC IP
   nacos  → 内网 Nacos IP
+  minio  → 内网 OSS IP
 ```
 
 ## 项目演进过程
@@ -73,31 +77,27 @@ Endpoints:
         → 注册配置监听（后续修改自动生效）
 ```
 
-**Nacos 中的配置**（demo1.properties / DEFAULT_GROUP）：
-
-```properties
-spring.datasource.url=jdbc:mysql://mysql:3306/demo1?serverTimezone=Asia/Shanghai
-spring.datasource.username=root
-spring.datasource.password=@Song5257
-spring.data.redis.host=redis
-spring.data.redis.port=6379
-```
+**当前 k8s 环境下直接使用 `application-k8s.properties`，Nacos 为可选项**。如需用 Nacos 管理配置，在 Nacos 中创建 `zoo.properties` 即可。
 
 **关键文件**：
 
-`bootstrap.properties`（连接 Nacos）：
+`application.properties`（本地 IDE 启动用）：
 ```properties
-spring.application.name=demo1
-spring.cloud.nacos.config.server-addr=localhost:8848
-spring.cloud.nacos.config.file-extension=properties
+spring.application.name=zoo
+spring.config.import=nacos:zoo.properties
+minio.endpoint=http://localhost:9000
 ```
 
-`application.properties`（本地）：
+`application-k8s.properties`（K8s 部署用）：
 ```properties
-spring.application.name=demo1
-spring.main.allow-bean-definition-overriding=true
-spring.config.import=nacos:demo1.properties
-spring.cloud.nacos.config.server-addr=localhost:8848
+spring.datasource.url=jdbc:mysql://mysql:3306/zoo?serverTimezone=Asia/Shanghai
+spring.datasource.username=root
+spring.datasource.password=@Song5257
+spring.data.redis.host=redis
+minio.endpoint=http://minio:9000
+minio.access-key=admin
+minio.secret-key=admin123
+minio.bucket=zoo
 ```
 
 ### 3. MySQL hostname 问题
@@ -135,7 +135,26 @@ MySQL 8 中 `root@'%'` 和 `root@'localhost'` 是两个不同用户，需要分�
 
 **生产注意**：生产环境密码不应该写在配置文件里，应该通过 K8s Secret 或 Nacos 加密存储。
 
-### 5. Docker 凭证助手（broken symlink）
+### 5. Minio 对象存储 + 头像上传
+
+**组件**：Minio 是一个兼容 AWS S3 协议的对象存储服务，本地用来模拟阿里云 OSS。
+
+**Minio Java SDK 工作流程**：
+
+```
+浏览器选中图片 → POST /api/pets/{id}/avatar
+  → PetService.uploadAvatar()
+    → MinioService.upload(file)     ← 通过 MinioClient SDK PUT 到 Minio
+    → 更新 pet.avatar = objectName
+    → MinioService.getUrl(objName)   ← 生成预签名 URL（GET，1天有效）
+  → 返回 url 给前端
+
+浏览器 <img src="{url}"> 直接访问 Minio 拿图片
+```
+
+**预签名 URL 的地址问题**：SDK 生成的 URL 用的是配置的 `minio.endpoint`（如 `http://minio:9000/...`），这个地址必须 Pod 和浏览器双方都能访问，否则图片无法显示。解决方案：Minio 容器加入 kind 网络 + `kubectl port-forward svc/minio 9000:9000` + `/etc/hosts` 添加 `127.0.0.1 minio`。
+
+### 6. Docker 凭证助手（broken symlink）
 
 **现象**：`docker pull` 报错 `docker-credential-desktop: executable file not found`
 
@@ -180,20 +199,15 @@ kind create cluster --name demo-cluster
 ┌──────────────────────────────────┐
 │ kind Docker 网络（172.20.0.0/16） │
 │                                  │
-│  control-plane  172.20.0.4       │ ← master 节点
-│  ├── API Server                  │    接收 kubectl 命令
-│  ├── etcd                        │    存储集群状态
-│  ├── Scheduler                   │    决定 Pod 调度
-│  └── Controller Manager          │    维持期望状态
+│  control-plane  172.20.0.2       │ ← API Server / etcd / Scheduler
+│  worker         172.20.0.?       │ ← 跑应用 Pod
+│  worker2        172.20.0.?       │ ← 空载
 │                                  │
-│  worker         172.20.0.2       │ ← 跑应用 Pod
-│  ├── kubelet                     │    接收调度指令
-│  ├── kube-proxy                  │    网络规则
-│  └── demo1 Pod                   │    你的应用
-│                                  │
-│  worker2        172.20.0.3       │ ← 空载
-│  ├── kubelet                     │
-│  └── kube-proxy                  │
+│  ── 外部容器（也接入了 kind 网络）──  │
+│  mysql8         172.20.0.5       │
+│  redis          172.20.0.6       │
+│  nacos          172.20.0.7       │
+│  minio          172.20.0.8       │
 └──────────────────────────────────┘
 ```
 
@@ -278,41 +292,40 @@ kubectl scale deployment <名称> --replicas=3 # 扩容
 
 不使用时释放：
 ```bash
-kind delete cluster --name demo-cluster    # 释放 2GB
-docker stop nacos mysql8 redis             # 释放 1.6GB
+kind delete cluster --name demo-cluster    # 释放 ~2GB
+docker stop mysql8 redis nacos minio       # 释放 ~1.6GB
 ```
 
-## 休眠 vs 删除：如何选择
+## 暂停 vs 删除：如何选择
 
-**平时不玩了** → 只停容器，不要删：
-
-```bash
-# 停容器（数据毫发无损）
-docker stop nacos mysql8 redis
-docker stop demo-cluster-control-plane demo-cluster-worker demo-cluster-worker2
-
-# 重启（一键恢复，所有数据/配置/网络不变）
-docker start mysql8 redis nacos
-docker start demo-cluster-control-plane demo-cluster-worker demo-cluster-worker2
-kubectl port-forward deployment/demo1 9090:8080 &
-curl http://localhost:9090/hello
-```
-
-**确定不玩了** → 删集群释放硬盘空间：
+**日常暂停（周末）** → 停容器 + 删集群，数据不丢：
 
 ```bash
+# 停掉一切
 kind delete cluster --name demo-cluster
-docker stop nacos mysql8 redis
+docker stop mysql8 redis nacos minio
 ```
 
-## 重建集群完整流程
+**周末回来恢复** → 按下方流程重建
 
-如果执行了 `kind delete cluster` 或者集群挂了，按以下步骤重建：
+**确定不玩了** → 同上，另外删除 Docker 容器释放硬盘：
+```bash
+docker rm mysql8 redis nacos minio
+```
 
-### 第 1 步：重建 kind 集群
+## 周末后重建集群完整流程
+
+### 第 1 步：启动依赖容器
 
 ```bash
-kind create cluster --name demo-cluster --config=-
+docker start mysql8 redis nacos minio
+```
+
+### 第 2 步：创建 kind 集群并接入网络
+
+```bash
+# 创建集群
+cat <<EOF | kind create cluster --name demo-cluster --config=-
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
@@ -320,77 +333,70 @@ nodes:
 - role: worker
 - role: worker
 EOF
-```
 
-### 第 2 步：把依赖服务接入 kind 网络
-
-```bash
+# 把外部容器接入 kind 网络
 docker network connect kind mysql8
 docker network connect kind redis
 docker network connect kind nacos
+docker network connect kind minio
 ```
 
-### 第 3 步：查新的网络 IP
-
-重建后 Docker 容器的 IP 可能变了：
+### 第 3 步：查询容器 IP 并更新配置
 
 ```bash
-docker inspect mysql8 --format '{{.NetworkSettings.Networks.kind.IPAddress}}'
-docker inspect redis --format '{{.NetworkSettings.Networks.kind.IPAddress}}'
-docker inspect nacos --format '{{.NetworkSettings.Networks.kind.IPAddress}}'
+# 查 IP
+docker inspect mysql8 redis nacos minio --format '{{.Name}}: {{(index .NetworkSettings.Networks "kind").IPAddress}}'
+
+# 更新 k8s/external-services.yaml 中对应 Endpoints IP
 ```
 
-### 第 4 步：更新 Nacos 配置（IP 变了才需要）
-
-```bash
-curl -X POST "http://localhost:8848/nacos/v1/cs/configs" \
-  -d "dataId=demo1.properties" \
-  -d "group=DEFAULT_GROUP" \
-  -d "content=spring.datasource.url=jdbc:mysql://<新IP>:3306/demo1?serverTimezone=Asia/Shanghai
-spring.datasource.username=root
-spring.datasource.password=@Song5257
-spring.data.redis.host=<新IP>
-spring.data.redis.port=6379" \
-  -d "type=properties"
-```
-
-### 第 5 步：更新 external-services.yaml 的 Endpoints IP
-
-改 `k8s/external-services.yaml` 中 `mysql`、`redis`、`nacos` 的 Endpoints IP。
-
-### 第 6 步：重新打包 + 构建镜像 + 部署
+### 第 4 步：构建镜像 + 部署
 
 ```bash
 mvn clean package -DskipTests
-docker build -t demo1:0.0.1 .
-kind load docker-image demo1:0.0.1 --name demo-cluster
+docker build -t zoo:0.0.1 .
+kind load docker-image zoo:0.0.1 --name demo-cluster
 kubectl apply -f k8s/
 kubectl get pods -w   # 等待 Ready
+```
+
+### 第 5 步：端口转发 + 访问
+
+```bash
+# /etc/hosts 加一行（仅首次，之后不用）
+# 127.0.0.1 minio
+
+kubectl port-forward svc/zoo 8080:8080 &
+kubectl port-forward svc/minio 9000:9000 &
+open http://localhost:8080/login.html
 ```
 
 ### 小结
 
 ```
-日常暂停 → docker stop（容器/数据/CID 全保留）
-彻底删除 → kind delete cluster（集群销毁，需重建）
-重启恢复 → docker start（30 秒恢复一切）
+日常暂停 → kind delete cluster + docker stop（数据全保留）
+周末恢复 → docker start（30s） + kind create cluster（1min） + apply k8s/
+彻底删除 → 同上 + docker rm（容器和数据销毁）
 ```
 
 ## 项目文件清单
 
 ```
-demo1/
-├── pom.xml                          # 依赖：Spring Boot 3.3.7 + Nacos + MyBatis
+zoo/
+├── pom.xml                          # 依赖：Spring Boot 3.3.7 + MyBatis + Minio
 ├── Dockerfile                       # 镜像构建（Temurin 17 JRE）
-├── docker-compose.yml               # Docker Compose 编排（mysql8 + redis + demo1）
+├── docker-compose.yml               # Docker Compose 编排（mysql8 + redis + zoo）
 ├── src/main/resources/
-│   ├── bootstrap.properties         # 已废弃（改用 spring.config.import）
-│   ├── application.properties       # 本地配置 + Nacos 引用
-│   └── application-docker.properties # Docker Compose 配置
+│   ├── application.properties       # 本地 IDE 启动用
+│   ├── application-k8s.properties   # K8s 部署用（mysql/minio/redis 配置）
+│   ├── application-docker.properties
+│   └── static/                      # login.html + home.html
 ├── k8s/
-│   ├── deployment.yaml              # K8s Deployment（hostNetwork + Nacos 连接）
+│   ├── deployment.yaml              # K8s Deployment（hostNetwork）
 │   ├── service.yaml                 # K8s NodePort Service
-│   └── external-services.yaml       # 外部服务映射（Service + Endpoints）
+│   └── external-services.yaml       # 外部服务映射（mysql/redis/nacos/minio）
+├── sql/
+│   └── init.sql
 └── docs/
     └── local-dev-summary.md         # 本文档
 ```
@@ -398,25 +404,26 @@ demo1/
 ## 常用操作速查
 
 ```bash
-# 启动本地 K8s 环境
-docker start mysql8 redis nacos               # 启动依赖服务
-kubectl config use-context kind-demo-cluster   # 切到 kind 集群
-kubectl get pods                               # 确认 Pod 运行
+# === 启动环境 ===
+docker start mysql8 redis nacos minio        # 启动依赖
+kubectl get pods                              # 确认 Pod 运行
 
-# 修改 Nacos 配置
-# 浏览器打开 http://localhost:8848/nacos
-# 编辑 demo1.properties → 发布 → 应用自动刷新
+# === 访问应用 ===
+kubectl port-forward svc/zoo 8080:8080 &
+kubectl port-forward svc/minio 9000:9000 &   # 图片显示需要
+# 浏览器 → http://localhost:8080/login.html
+# 登录 → admin / 123456
 
-# 访问应用
-kubectl port-forward deployment/demo1 9090:8080 &
-curl http://localhost:9090/hello
-
-# 重新部署（修改代码后）
+# === 修改代码后重新部署 ===
 mvn clean package -DskipTests
-docker build -t demo1:0.0.1 .
-kind load docker-image demo1:0.0.1 --name demo-cluster
-kubectl rollout restart deployment/demo1
+docker build -t zoo:0.0.1 .
+kind load docker-image zoo:0.0.1 --name demo-cluster
+kubectl delete pod -l app=zoo                   # Pod 自动重建
 
-# 查看日志
-kubectl logs -l app=demo1 -f
+# === 查看日志 ===
+kubectl logs -l app=zoo -f
+
+# === 停环境 ===
+kind delete cluster --name demo-cluster
+docker stop mysql8 redis nacos minio
 ```
